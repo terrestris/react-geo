@@ -8,6 +8,8 @@ module.exports = {
     'node_modules'
   ],
   moduleNameMapper: {
+    '^@geoblocks/ol-maplibre-layer$': '<rootDir>/node_modules/@geoblocks/ol-maplibre-layer/lib/index.js',
+    '^maplibre-gl$': '<rootDir>/jest/__mocks__/maplibreMock.js',
     '\\.(jpg|jpeg|png|gif|eot|otf|webp|svg|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga)$': '<rootDir>/jest/__mocks__/fileMock.js',
     '\\.(css|less)$': '<rootDir>/jest/__mocks__/styleMock.js'
     // Uncomment the following line if you're working with a linked
@@ -20,7 +22,7 @@ module.exports = {
     '<rootDir>/dist/'
   ],
   transformIgnorePatterns: [
-    'node_modules/(?!(ol|@camptocamp/inkmap|@terrestris/*[a-z]*-util|d3-selection|color-*[a-z]*)|@rc-component/*[a-z]*|' +
+    'node_modules/(?!(ol|@geoblocks/ol-maplibre-layer|@camptocamp/inkmap|@terrestris/*[a-z]*-util|d3-selection|color-*[a-z]*)|@rc-component/*[a-z]*|' +
     'filter-obj|query-string|decode-uri-component|split-on-first|shpjs/|rbush|quickselect|geostyler-openlayers-parser|' +
     'geostyler-style|geotiff|pbf|quick-lru|quickselect|jsts|kdbush|geokdbush)'
   ],
