@@ -7,7 +7,6 @@ import OlLayerBase from 'ol/layer/Base';
 import OlLayerGroup from 'ol/layer/Group';
 import OlLayerTile from 'ol/layer/Tile';
 import OlMap from 'ol/Map';
-import OlTileSource from 'ol/source/Tile';
 import View from 'ol/View';
 
 import useMap from '@terrestris/react-util/dist/Hooks/useMap/useMap';
@@ -15,6 +14,8 @@ import useMap from '@terrestris/react-util/dist/Hooks/useMap/useMap';
 
 import { CSS_PREFIX } from '../constants';
 import MapComponent from '../Map/MapComponent/MapComponent';
+
+import { createPreviewLayer } from './createPreviewLayer';
 
 /**
  * @export
@@ -107,27 +108,8 @@ export const LayerSwitcher: React.FC<LayerSwitcherProps> = ({
         ...layer.getProperties()
       });
     } else {
-      const clone = new OlLayerTile({
-        source: (layer as OlLayerTile<OlTileSource>).getSource() || undefined,
-        properties: {
-          originalLayer: layer
-        },
-        ...layer.getProperties()
-      });
-      // reset reference to the map instance of original layer
-      clone.setMap(null);
-      return clone;
+      return createPreviewLayer(layer, switcherMap!.getView());
     }
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (switcherMap) {
-        switcherMap.getLayers().clear();
-        switcherMap.setTarget();
-        setSwitcherMap(undefined);
-      }
-    };
   }, [switcherMap]);
 
   useEffect(() => {
@@ -145,6 +127,7 @@ export const LayerSwitcher: React.FC<LayerSwitcherProps> = ({
     // but is separated from the main view to prevent event errors
     const viewProps = {
       projection,
+      resolutions: mainView.getResolutions(),
       center: mainView.getCenter(),
       zoom: mainView.getZoom(),
       rotation: mainView.getRotation(),
@@ -161,6 +144,11 @@ export const LayerSwitcher: React.FC<LayerSwitcherProps> = ({
     });
 
     setSwitcherMap(mapClone);
+
+    return () => {
+      mapClone.setTarget(undefined);
+      mapClone.dispose();
+    };
   }, [map]);
 
   useEffect(() => {
@@ -173,30 +161,38 @@ export const LayerSwitcher: React.FC<LayerSwitcherProps> = ({
 
     const synchronizeViews = () => {
       previewView.setCenter(mainView.getCenter());
-      previewView.setZoom(mainView.getZoom() ?? 0);
+      previewView.setResolution(mainView.getResolution());
+      previewView.setRotation(mainView.getRotation());
     };
 
     synchronizeViews();
 
     mainView.on('change:center', synchronizeViews);
     mainView.on('change:resolution', synchronizeViews);
+    mainView.on('change:rotation', synchronizeViews);
 
     return () => {
       mainView.un('change:center', synchronizeViews);
       mainView.un('change:resolution', synchronizeViews);
+      mainView.un('change:rotation', synchronizeViews);
     };
   }, [map, switcherMap]);
 
   useEffect(() => {
-    if (switcherMap) {
-      switcherMap.getLayers().clear();
-
-      layers
-        .map(cloneLayer)
-        .forEach(layer => switcherMap.addLayer(layer));
+    if (!switcherMap) {
+      return;
     }
 
+    const previewLayers = layers.map(cloneLayer);
+    previewLayers.forEach(layer => switcherMap.addLayer(layer));
     updateLayerVisibility();
+
+    return () => {
+      previewLayers.forEach(layer => {
+        switcherMap.removeLayer(layer);
+        layer.dispose();
+      });
+    };
   }, [switcherMap, cloneLayer, layers, updateLayerVisibility]);
 
   const cycle = () => {

@@ -162,9 +162,11 @@
     "whatwg-fetch": "^3.6.20"
   },
   "peerDependencies": {
+    "@geoblocks/ol-maplibre-layer": "^2.0.0",
     "@terrestris/ol-util": ">=21",
     "@types/react": ">=18",
     "antd": "^6",
+    "maplibre-gl": "^6.20.0",
     "ol": ">=10",
     "ol-mapbox-style": ">=12",
     "react": ">=18",

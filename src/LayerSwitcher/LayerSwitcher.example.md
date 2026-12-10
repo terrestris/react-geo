@@ -2,6 +2,20 @@ This example shows the LayerSwitcher component.
 Just click on the switcher to change the layer.
 The passed layers are handled like only one of it can be visible.
 
+Tile layers, OpenLayers vector-tile layers (including layers styled with
+`ol-mapbox-style`) and `MapLibreLayer` instances from
+`@geoblocks/ol-maplibre-layer` are supported. Each preview uses a separate layer
+and renderer; MapLibre previews also have their own MapLibre map instance.
+
+The MapLibre adapter and `maplibre-gl` are required peer dependencies. When using
+MapLibre v6, configure its worker URL once in the consuming application before
+creating maps, following the [MapLibre installation documentation](https://maplibre.org/maplibre-gl-js/docs/#installation).
+The switcher reuses the supplied style/request options, so no preview factory is
+needed. MapLibre previews use the standard Web Mercator camera conversion and
+derive their zoom from the preview view's resolution, including custom resolution
+ladders. Application-specific `translateZoom` callbacks are not copied because
+they may capture the original map.
+
 ```jsx
 import LayerSwitcher from '@terrestris/react-geo/dist/LayerSwitcher/LayerSwitcher';
 import MapComponent from '@terrestris/react-geo/dist/Map/MapComponent/MapComponent';

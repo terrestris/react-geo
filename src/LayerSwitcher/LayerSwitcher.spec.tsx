@@ -1,10 +1,14 @@
+import { MapLibreLayer } from '@geoblocks/ol-maplibre-layer';
 import { renderInMapContext } from '@terrestris/react-util/dist/Util/rtlTestUtils';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import OlLayer from 'ol/layer/Layer';
 import OlLayerTile from 'ol/layer/Tile';
+import OlLayerVectorTile from 'ol/layer/VectorTile';
 import OlMap from 'ol/Map';
 import OlSourceOsm from 'ol/source/OSM';
+import OlSourceVectorTile from 'ol/source/VectorTile';
+import View from 'ol/View';
 import React from 'react';
 
 import TestUtil from '../Util/TestUtil';
@@ -30,6 +34,7 @@ describe('<LayerSwitcher />', () => {
 
   afterEach(() => {
     map?.dispose();
+    jest.restoreAllMocks();
     layers = [];
   });
 
@@ -133,6 +138,99 @@ describe('<LayerSwitcher />', () => {
 
     expect(layers[0].getVisible()).toBe(!layer0visible);
     expect(layers[1].getVisible()).toBe(!layer1visible);
+  });
+
+  it('creates a vector-tile preview without changing the original layer', () => {
+    const style = jest.fn(() => []);
+    const vectorLayer = new OlLayerVectorTile({
+      source: new OlSourceVectorTile({}),
+      style,
+      declutter: true,
+      properties: { name: 'Vector background' }
+    });
+    layers[0].set('name', 'Raster background');
+    layers[1] = vectorLayer;
+    map.addLayer(vectorLayer);
+    const addLayer = jest.spyOn(OlMap.prototype, 'addLayer');
+
+    const { unmount } = renderInMapContext(map, <LayerSwitcher layers={layers} />);
+    const preview = addLayer.mock.calls.map(([layer]) => layer)
+      .find(layer => layer.get('originalLayer') === vectorLayer) as OlLayerVectorTile;
+
+    expect(preview).toBeInstanceOf(OlLayerVectorTile);
+    expect(preview.getStyleFunction()).toBe(style);
+    expect(preview.getSource()).toBe(vectorLayer.getSource());
+    expect(preview.getMapInternal()).not.toBe(map);
+    expect(vectorLayer.getMapInternal()).toBe(map);
+    expect(screen.getByText('Vector background')).toBeVisible();
+
+    const disposeOriginal = jest.spyOn(vectorLayer, 'dispose');
+    const disposePreview = jest.spyOn(preview, 'dispose');
+    unmount();
+    expect(disposePreview).toHaveBeenCalled();
+    expect(disposeOriginal).not.toHaveBeenCalled();
+  });
+
+  it('creates independent MapLibre previews and preserves keyboard switching', async () => {
+    const mapLibreLayer = new MapLibreLayer({
+      mapLibreOptions: { style: 'https://example.com/style.json' },
+      properties: { name: 'MapLibre background' }
+    });
+    layers[0].set('name', 'Raster background');
+    layers[1] = mapLibreLayer;
+    map.addLayer(mapLibreLayer);
+    const originalMapLibreMap = mapLibreLayer.mapLibreMap;
+    const addLayer = jest.spyOn(OlMap.prototype, 'addLayer');
+
+    const { unmount } = renderInMapContext(map, <LayerSwitcher layers={layers} />);
+    const preview = addLayer.mock.calls.map(([layer]) => layer)
+      .find(layer => layer.get('originalLayer') === mapLibreLayer) as MapLibreLayer;
+
+    expect(preview).toBeInstanceOf(MapLibreLayer);
+    expect(preview.mapLibreMap).toBeDefined();
+    expect(preview.mapLibreMap).not.toBe(originalMapLibreMap);
+    expect(preview.getSource()).not.toBe(mapLibreLayer.getSource());
+    expect(screen.getByText('MapLibre background')).toBeVisible();
+
+    within(screen.getByRole('menu')).getByRole('button').focus();
+    await userEvent.keyboard('{Enter}');
+    expect(mapLibreLayer.getVisible()).toBe(true);
+    expect(layers[0].getVisible()).toBe(false);
+    expect(screen.getByText('Raster background')).toBeVisible();
+
+    const removePreviewMap = jest.spyOn(preview.mapLibreMap!, 'remove');
+    const removeOriginalMap = jest.spyOn(originalMapLibreMap!, 'remove');
+    unmount();
+    expect(removePreviewMap).toHaveBeenCalledTimes(1);
+    expect(removeOriginalMap).not.toHaveBeenCalled();
+  });
+
+  it('synchronizes custom resolutions, center and rotation with the preview view', () => {
+    map.setView(new View({
+      center: [1000, 2000],
+      resolutions: [2000, 1000, 500, 250],
+      zoom: 1,
+      rotation: 0.2
+    }));
+    const addLayer = jest.spyOn(OlMap.prototype, 'addLayer');
+    renderInMapContext(map, <LayerSwitcher layers={layers} />);
+    const preview = addLayer.mock.calls[0][0] as OlLayer;
+    const previewView = preview.getMapInternal()!.getView();
+
+    expect(previewView).not.toBe(map.getView());
+    expect(previewView.getResolutions()).toEqual([2000, 1000, 500, 250]);
+    expect(previewView.getResolution()).toBe(1000);
+    expect(previewView.getRotation()).toBe(0.2);
+
+    act(() => {
+      map.getView().setCenter([3000, 4000]);
+      map.getView().setZoom(2);
+      map.getView().setRotation(0.5);
+    });
+
+    expect(previewView.getCenter()).toEqual([3000, 4000]);
+    expect(previewView.getResolution()).toBe(500);
+    expect(previewView.getRotation()).toBe(0.5);
   });
 
 });
