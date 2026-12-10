@@ -1,3 +1,10 @@
+# [33.2.0](https://github.com/terrestris/react-geo/compare/v33.1.4...v33.2.0) (2026-12-10)
+
+
+### Features
+
+* add support for vector and maplibre layers in layerswitcher ([a1515bb](https://github.com/terrestris/react-geo/commit/a1515bb9a11125841885a23eb1e19869dd9c92a7))
+
 ## [33.1.4](https://github.com/terrestris/react-geo/compare/v33.1.3...v33.1.4) (2026-09-02)
 
 
